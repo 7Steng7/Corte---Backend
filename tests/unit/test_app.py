@@ -6,7 +6,8 @@ from app.main import create_app
 
 
 @pytest.fixture(autouse=True)
-def fresh_settings():
+def fresh_settings(monkeypatch):
+    monkeypatch.setenv("MONGODB_URI", "mongodb://unused")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

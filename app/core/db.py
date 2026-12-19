@@ -1,0 +1,19 @@
+from typing import Any
+
+from beanie import Document, init_beanie
+from pymongo import AsyncMongoClient
+
+from app.core.config import Settings
+from app.modules.companies.models import Company
+
+DOCUMENT_MODELS: list[type[Document]] = [Company]
+
+
+async def init_db(settings: Settings) -> AsyncMongoClient[dict[str, Any]]:
+    """Connects and creates the indexes, so the app does not start without its database."""
+    # tz_aware: dates come back in UTC with their time zone, like they are stored.
+    client: AsyncMongoClient[dict[str, Any]] = AsyncMongoClient(
+        settings.mongodb_uri.get_secret_value(), tz_aware=True
+    )
+    await init_beanie(database=client[settings.mongodb_db], document_models=DOCUMENT_MODELS)
+    return client
