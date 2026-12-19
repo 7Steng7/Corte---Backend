@@ -8,6 +8,8 @@ from app.main import create_app
 @pytest.fixture(autouse=True)
 def fresh_settings(monkeypatch):
     monkeypatch.setenv("MONGODB_URI", "mongodb://unused")
+    monkeypatch.setenv("SESSION_SECRET", "s" * 48)
+    monkeypatch.setenv("PASSWORD_PEPPER", "p" * 48)
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

@@ -4,9 +4,10 @@ from beanie import Document, init_beanie
 from pymongo import AsyncMongoClient
 
 from app.core.config import Settings
+from app.modules.auth.models import Session, User
 from app.modules.companies.models import Company
 
-DOCUMENT_MODELS: list[type[Document]] = [Company]
+DOCUMENT_MODELS: list[type[Document]] = [Company, User, Session]
 
 
 async def init_db(settings: Settings) -> AsyncMongoClient[dict[str, Any]]:

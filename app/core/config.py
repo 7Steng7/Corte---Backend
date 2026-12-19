@@ -6,8 +6,10 @@ Use `get_settings()` anywhere in the app. It is read once and cached.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+MIN_SECRET_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -16,7 +18,16 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     mongodb_uri: SecretStr
     mongodb_db: str = "corte"
+    session_secret: SecretStr
+    password_pepper: SecretStr
     allowed_origins: list[str] = ["http://localhost:5173"]
+
+    @field_validator("session_secret", "password_pepper")
+    @classmethod
+    def long_enough(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) < MIN_SECRET_LENGTH:
+            raise ValueError(f"must have at least {MIN_SECRET_LENGTH} characters")
+        return value
 
 
 @lru_cache

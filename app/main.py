@@ -1,11 +1,14 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request, Response
 
 from app.core.config import get_settings
 from app.core.db import init_db
-from app.core.errors import register_error_handlers
+from app.core.errors import problem, register_error_handlers
+from app.modules.auth.router import router as auth_router
+
+UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
 def create_app() -> FastAPI:
@@ -28,11 +31,22 @@ def create_app() -> FastAPI:
 
     register_error_handlers(app)
 
+    @app.middleware("http")
+    async def check_origin(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # CSRF: the cookie travels by itself, and browsers always say where these requests start.
+        origin = request.headers.get("origin")
+        if request.method in UNSAFE_METHODS and origin and origin not in settings.allowed_origins:
+            return problem(request, 403)
+        return await call_next(request)
+
     api = APIRouter(prefix="/api/v1")
 
     @api.get("/health", tags=["health"])
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    api.include_router(auth_router)
     app.include_router(api)
     return app
