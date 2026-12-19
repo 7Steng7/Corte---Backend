@@ -42,6 +42,18 @@ class Unprocessable(AppError):
     status = HTTPStatus.UNPROCESSABLE_CONTENT
 
 
+class TooManyRequests(AppError):
+    status = HTTPStatus.TOO_MANY_REQUESTS
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("Demasiados intentos. Espera antes de intentarlo de nuevo.")
+        self.retry_after = retry_after
+
+    @property
+    def headers(self) -> dict[str, str]:
+        return {"Retry-After": str(self.retry_after)}
+
+
 def problem(
     request: Request,
     status: int,

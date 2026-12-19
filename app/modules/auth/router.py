@@ -1,5 +1,8 @@
-from fastapi import APIRouter, Response, status
+from datetime import timedelta
 
+from fastapi import APIRouter, Request, Response, status
+
+from app.core import rate_limit
 from app.core.config import get_settings
 from app.core.security import encode_session_token
 from app.modules.auth import service
@@ -19,7 +22,11 @@ def _session_out(user: User, company: Company) -> SessionOut:
 
 
 @router.post("/login", summary="Log in and receive the session cookie")
-async def login(body: LoginRequest, response: Response) -> SessionOut:
+async def login(body: LoginRequest, request: Request, response: Response) -> SessionOut:
+    client_ip = request.client.host if request.client else "unknown"
+    await rate_limit.hit(f"login-ip:{client_ip}", limit=20, window=timedelta(minutes=1))
+    email = service.normalize_email(body.email)
+    await rate_limit.hit(f"login-email:{email}", limit=10, window=timedelta(minutes=15))
     result = await service.login(body.email, body.password)
     token = encode_session_token(
         result.session_id,
