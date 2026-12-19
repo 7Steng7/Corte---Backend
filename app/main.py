@@ -1,0 +1,23 @@
+from fastapi import APIRouter, FastAPI
+
+from app.core.config import get_settings
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    show_docs = settings.environment != "production"
+    app = FastAPI(
+        title="Corte API",
+        docs_url="/api/docs" if show_docs else None,
+        redoc_url=None,
+        openapi_url="/api/openapi.json" if show_docs else None,
+    )
+
+    api = APIRouter(prefix="/api/v1")
+
+    @api.get("/health", tags=["health"])
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    app.include_router(api)
+    return app
