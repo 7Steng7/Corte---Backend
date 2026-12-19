@@ -1,6 +1,7 @@
 from fastapi import APIRouter, FastAPI
 
 from app.core.config import get_settings
+from app.core.errors import register_error_handlers
 
 
 def create_app() -> FastAPI:
@@ -12,6 +13,8 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url="/api/openapi.json" if show_docs else None,
     )
+
+    register_error_handlers(app)
 
     api = APIRouter(prefix="/api/v1")
 
