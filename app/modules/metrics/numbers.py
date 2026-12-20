@@ -37,6 +37,12 @@ def rounded(value: float, digits: int) -> Decimal:
     return abs(result) if result == 0 else result
 
 
+def shown(value: float, kind: Format) -> float:
+    """The value with the decimals people see. Changes and targets are calculated from it, so
+    the numbers of a report always add up at sight."""
+    return float(rounded(value, DIGITS[kind]))
+
+
 def number(value: float, digits: int) -> str:
     text = f"{rounded(value, digits):,.{digits}f}"
     return text.translate(str.maketrans(",.", ".,"))

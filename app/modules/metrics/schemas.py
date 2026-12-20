@@ -1,6 +1,7 @@
 from pydantic import BaseModel, Field, field_validator
 
 from app.modules.metrics.models import Better, Definition, DeltaKind, Format
+from app.modules.metrics.numbers import shown
 
 
 class MetricIn(Definition):
@@ -51,6 +52,5 @@ class Snapshot(BaseModel):
     def on_target(self) -> bool | None:
         if self.value is None or self.target is None:
             return None
-        if self.better == "higher":
-            return self.value >= self.target
-        return self.value <= self.target
+        value, target = shown(self.value, self.format), shown(self.target, self.format)
+        return value >= target if self.better == "higher" else value <= target

@@ -11,8 +11,8 @@ import anthropic
 from pydantic import BaseModel, Field, ValidationError
 
 from app.core.config import get_settings
+from app.modules.metrics.numbers import period_label
 from app.modules.reports.facts import Basis, check
-from app.modules.reports.numbers import period_label
 
 logger = logging.getLogger(__name__)
 

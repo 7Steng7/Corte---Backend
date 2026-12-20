@@ -14,11 +14,11 @@ from app.core.clock import utcnow
 from app.core.errors import Conflict, NotFound, Unprocessable
 from app.modules.companies import service as companies
 from app.modules.metrics import service as metrics
+from app.modules.metrics.numbers import period_label
 from app.modules.metrics.service import Month
 from app.modules.reports import facts, pdf, writer
 from app.modules.reports.facts import Basis
 from app.modules.reports.models import Report, Trigger
-from app.modules.reports.numbers import period_label
 from app.modules.reports.writer import WriterUnavailable
 from app.modules.sources import service as sources
 

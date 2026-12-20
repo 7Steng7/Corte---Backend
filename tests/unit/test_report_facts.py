@@ -1,10 +1,10 @@
 import pytest
 
 from app.modules.metrics.models import Metric
+from app.modules.metrics.numbers import format_value, number
 from app.modules.metrics.schemas import BreakdownRow, Snapshot
 from app.modules.metrics.service import Calculated
 from app.modules.reports.facts import Basis, Fact, check, collect, plain_text
-from app.modules.reports.numbers import format_value, number
 
 
 def calculated(**changes) -> Calculated:
@@ -131,3 +131,12 @@ def test_writes_numbers_like_the_panel():
 def test_compares_signs_and_rounding():
     facts = [Fact(value=-1234.56, digits=1, unit="")]
     assert check(["Saldo de −1.234,6"], facts, [], "2026-11")[0].matches  # noqa: RUF001
+
+
+def test_changes_and_targets_use_the_numbers_people_see():
+    """91,3 % and 87,6 % are 3,7 points apart, even if the hidden decimals say 3,8."""
+    data = collect("2026-11", [calculated(value=87.553, previous=91.345)]).data[0]
+    assert data["cambio"] == "bajó 3,7 puntos"
+    item = calculated(format="days", better="lower", value=3.04, previous=2.96, target=3)
+    data = collect("2026-11", [item]).data[0]
+    assert (data["cambio"], data["cumple_la_meta"]) == ("se mantuvo", "sí")

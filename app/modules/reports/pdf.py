@@ -6,10 +6,10 @@ from fpdf import FPDF
 from fpdf.enums import TableBordersLayout, XPos, YPos
 from fpdf.fonts import FontFace
 
+from app.modules.metrics.numbers import format_value, month_name, period_label
 from app.modules.metrics.schemas import Snapshot
 from app.modules.reports.facts import direction, main_change
 from app.modules.reports.models import Report
-from app.modules.reports.numbers import format_value, month_name, period_label
 
 _FONTS = Path(__file__).parent / "fonts"
 _FONT = "DM Sans"

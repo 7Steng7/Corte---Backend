@@ -13,10 +13,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from app.modules.metrics.models import Better, DeltaKind, Format
-from app.modules.metrics.query import shift
-from app.modules.metrics.schemas import Snapshot
-from app.modules.metrics.service import Calculated
-from app.modules.reports.numbers import (
+from app.modules.metrics.numbers import (
     DIGITS,
     UNITS,
     Unit,
@@ -25,7 +22,11 @@ from app.modules.reports.numbers import (
     number,
     period_label,
     rounded,
+    shown,
 )
+from app.modules.metrics.query import shift
+from app.modules.metrics.schemas import Snapshot
+from app.modules.metrics.service import Calculated
 
 # The panel uses the same pattern to mark the numbers (features/reports/figures.ts).
 NUMBER = re.compile(r"[0-9]+(?:\.[0-9]{3})*(?:,[0-9]+)?(?:\s?(?:%|días))?")
@@ -84,7 +85,7 @@ class Basis:
 
 
 def difference(value: float, other: float, kind: Format) -> Change:
-    size = abs(value - other)
+    size = abs(shown(value, kind) - shown(other, kind))
     if kind == "percent":
         return Change(f"{number(size, 1)} puntos", Fact(value=size, digits=1, unit=""))
     fact = Fact(value=size, digits=DIGITS[kind], unit=UNITS[kind])
@@ -93,6 +94,7 @@ def difference(value: float, other: float, kind: Format) -> Change:
 
 def relative(value: float, previous: float, kind: Format) -> Change | None:
     """A change in a percentage is told in points, and nothing is a share of zero."""
+    value, previous = shown(value, kind), shown(previous, kind)
     if kind == "percent" or previous == 0:
         return None
     size = abs((value - previous) / previous * 100)
@@ -110,7 +112,7 @@ def main_change(item: Snapshot) -> Change | None:
 
 def direction(value: float, previous: float, kind: Format) -> str:
     """Compares what is shown, so a change too small to see is not one."""
-    after, before = rounded(value, DIGITS[kind]), rounded(previous, DIGITS[kind])
+    after, before = shown(value, kind), shown(previous, kind)
     return "subió" if after > before else "bajó" if after < before else "se mantuvo"
 
 
