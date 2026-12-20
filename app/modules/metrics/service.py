@@ -24,6 +24,8 @@ class Calculated:
     metric: Metric
     snapshot: Snapshot
     breakdowns: dict[str, list[BreakdownRow]]
+    before: dict[str, dict[str, float | None]]
+    """The same groups in the previous month: dimension -> group -> value."""
 
 
 @dataclass(frozen=True)
@@ -165,12 +167,20 @@ def _calculate_metric(
         for name in metric.dimensions
         if (column := source.column(name)) is not None
     }
+    before = {
+        name: {
+            row.label: row.value
+            for row in queries.by_dimension(connection, query, shift(period, -1), column)
+        }
+        for name in breakdowns
+        if (column := source.column(name)) is not None
+    }
     snapshot = _snapshot(metric, values[-1], values[-2], [v for v in values if v is not None])
-    return Calculated(metric, snapshot, breakdowns)
+    return Calculated(metric, snapshot, breakdowns, before)
 
 
 def _empty(metric: Metric) -> Calculated:
-    return Calculated(metric, _snapshot(metric, None, None, []), {})
+    return Calculated(metric, _snapshot(metric, None, None, []), {}, {})
 
 
 def _snapshot(
