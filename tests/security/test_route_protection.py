@@ -6,6 +6,9 @@ from httpx import AsyncClient
 OPEN_ROUTES = {
     ("GET", "/api/v1/health"),
     ("POST", "/api/v1/auth/login"),
+    # The token in the link is the permission.
+    ("GET", "/api/v1/public/reports/{token}"),
+    ("GET", "/api/v1/public/reports/{token}/pdf"),
 }
 ANY_ID = "507f1f77bcf86cd799439011"
 

@@ -1,16 +1,16 @@
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel
 
 from app.modules.metrics.models import Better, Format
 from app.modules.metrics.schemas import Snapshot
+from app.modules.reports.models import Status, Trigger
 
 
 class ReportSummary(BaseModel):
-    status: Literal["draft", "approved"]
+    status: Status
     generated_at: datetime
-    trigger: Literal["schedule", "manual"]
+    trigger: Trigger
     observations: int
     verified: int
 

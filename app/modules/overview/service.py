@@ -5,17 +5,27 @@ from beanie import PydanticObjectId
 from app.modules.companies import service as companies
 from app.modules.metrics import service as metrics
 from app.modules.metrics.service import Calculated
-from app.modules.overview.schemas import Highlight, HighlightRow, Overview
+from app.modules.overview.schemas import Highlight, HighlightRow, Overview, ReportSummary
+from app.modules.reports import service as reports
 
 _MAX_BARS = 8
 
 
 async def get_overview(company_id: PydanticObjectId, period: str) -> Overview:
     month = await metrics.calculate(company_id, period)
+    report = await reports.find_report(company_id, period)
     return Overview(
         period=period,
         data_as_of=await companies.end_of_day(company_id, month.last_date),
-        report=None,
+        report=ReportSummary(
+            status=report.status,
+            generated_at=report.generated_at,
+            trigger=report.trigger,
+            observations=len(report.observations),
+            verified=sum(figure.matches for figure in report.figures),
+        )
+        if report
+        else None,
         next_run_at=None,
         metrics=[item.snapshot for item in month.metrics],
         highlight=_highlight(month.metrics),

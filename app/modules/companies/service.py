@@ -18,3 +18,8 @@ async def today(company_id: PydanticObjectId) -> date:
 
 async def end_of_day(company_id: PydanticObjectId, day: date) -> datetime:
     return datetime.combine(day, time(23, 59), tzinfo=await _zone(company_id))
+
+
+async def get_name(company_id: PydanticObjectId) -> str:
+    company = await Company.get(company_id)
+    return company.name if company else ""
