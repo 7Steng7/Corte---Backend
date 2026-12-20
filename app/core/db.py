@@ -7,9 +7,10 @@ from app.core.config import Settings
 from app.core.rate_limit import RateLimit
 from app.modules.auth.models import Session, User
 from app.modules.companies.models import Company
+from app.modules.metrics.models import Metric
 from app.modules.sources.models import Source
 
-DOCUMENT_MODELS: list[type[Document]] = [Company, User, Session, RateLimit, Source]
+DOCUMENT_MODELS: list[type[Document]] = [Company, User, Session, RateLimit, Source, Metric]
 
 
 async def init_db(settings: Settings) -> AsyncMongoClient[dict[str, Any]]:

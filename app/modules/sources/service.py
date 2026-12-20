@@ -6,17 +6,17 @@ import shutil
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path, PurePosixPath
 from typing import IO
-from zoneinfo import ZoneInfo
 
 import duckdb
 from beanie import PydanticObjectId
 
 from app.core.clock import utcnow
 from app.core.errors import Conflict, NotFound, PayloadTooLarge, Unprocessable
-from app.modules.companies.models import Company
+from app.modules.companies import service as companies
+from app.modules.metrics.models import Metric
 from app.modules.sources import dataset, reader, storage
 from app.modules.sources.models import ColumnUsage, Kind, Source, Upload
 from app.modules.sources.reader import FileProblem
@@ -187,8 +187,7 @@ async def _fail(pending: Pending, error: str) -> None:
 
 
 async def _summarize(source: Source) -> None:
-    company = await Company.get(source.company_id)
-    today: date = utcnow().astimezone(ZoneInfo(company.timezone if company else "UTC")).date()
+    today = await companies.today(source.company_id)
     uploads = await storage.load(source.uploads)
     summary = await asyncio.to_thread(dataset.summarize, source.columns, uploads, today)
     source.rows, source.quality, source.periods = summary.rows, summary.quality, summary.periods
@@ -225,6 +224,10 @@ async def update_columns(
 
 async def delete_source(company_id: PydanticObjectId, source_id: PydanticObjectId) -> None:
     source = await get_source(company_id, source_id)
+    used_by = await Metric.scoped(company_id, Metric.source_id == source_id).to_list()
+    if used_by:
+        names = ", ".join(f"«{metric.name}»" for metric in used_by)
+        raise Conflict(f"Estas métricas usan la fuente: {names}. Elimínalas primero.")
     await Source.scoped(company_id, Source.id == source.id).delete()
     await storage.delete(source.uploads)
 

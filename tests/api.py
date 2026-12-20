@@ -24,3 +24,28 @@ async def upload(client: AsyncClient, content: bytes, name: str = "pedidos.csv")
 
 async def upload_orders(client: AsyncClient) -> dict[str, Any]:
     return await upload(client, csv_file(*OCTOBER, *NOVEMBER))
+
+
+def on_time(source_id: str, **changes: Any) -> dict[str, Any]:
+    """Share of orders on time, without the cancelled ones: 66.7 % in November."""
+    return {
+        "name": "Entregas a tiempo",
+        "source_id": source_id,
+        "operation": "percent",
+        "column": None,
+        "condition": {"column": "a_tiempo", "op": "eq", "value": "Sí"},
+        "filters": [{"column": "estado", "op": "neq", "value": "Cancelado"}],
+        "dimensions": ["region"],
+        "target": 95,
+        "better": "higher",
+        "format": "percent",
+        "delta_kind": "absolute",
+        **changes,
+    }
+
+
+async def create_metric(client: AsyncClient, definition: dict[str, Any]) -> dict[str, Any]:
+    response = await client.post("/api/v1/metrics", json=definition)
+    assert response.status_code == 201, response.text
+    created: dict[str, Any] = response.json()
+    return created
