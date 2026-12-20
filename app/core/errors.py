@@ -38,6 +38,10 @@ class Conflict(AppError):
     status = HTTPStatus.CONFLICT
 
 
+class PayloadTooLarge(AppError):
+    status = HTTPStatus.CONTENT_TOO_LARGE
+
+
 class Unprocessable(AppError):
     status = HTTPStatus.UNPROCESSABLE_CONTENT
 
