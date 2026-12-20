@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     session_secret: SecretStr
     password_pepper: SecretStr
     allowed_origins: list[str] = ["http://localhost:5173"]
+    # Without a key the reports are written by the code, with the same figures.
+    anthropic_api_key: SecretStr | None = None
+    report_model: str = "claude-opus-5-5"
 
     @field_validator("session_secret", "password_pepper")
     @classmethod

@@ -37,6 +37,7 @@ def test_env(mongodb_uri: str) -> Iterator[None]:
         "MONGODB_DB": f"test_{uuid.uuid4().hex[:8]}",
         "SESSION_SECRET": "test-session-secret-" + "s" * 32,
         "PASSWORD_PEPPER": "test-password-pepper-" + "p" * 32,
+        "ANTHROPIC_API_KEY": "",  # no test may call the real API, which costs money
         "ALLOWED_ORIGINS": f'["{ORIGIN}"]',
     }
     with pytest.MonkeyPatch.context() as patch:
