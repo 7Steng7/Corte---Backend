@@ -5,13 +5,23 @@ from pymongo import AsyncMongoClient
 
 from app.core.config import Settings
 from app.core.rate_limit import RateLimit
+from app.modules.ai.models import AIUsage
 from app.modules.auth.models import Session, User
 from app.modules.companies.models import Company
 from app.modules.metrics.models import Metric
 from app.modules.reports.models import Report
 from app.modules.sources.models import Source
 
-DOCUMENT_MODELS: list[type[Document]] = [Company, User, Session, RateLimit, Source, Metric, Report]
+DOCUMENT_MODELS: list[type[Document]] = [
+    Company,
+    User,
+    Session,
+    RateLimit,
+    Source,
+    Metric,
+    Report,
+    AIUsage,
+]
 
 
 async def init_db(settings: Settings) -> AsyncMongoClient[dict[str, Any]]:

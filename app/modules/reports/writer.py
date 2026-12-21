@@ -5,12 +5,14 @@ It receives totals by month and by group, never the rows of a file.
 
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import replace
 
-import anthropic
-from pydantic import BaseModel, Field, ValidationError
+from beanie import PydanticObjectId
+from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
+from app.modules.ai import service as ai
+from app.modules.ai.service import AIUnavailable, Reply
 from app.modules.metrics.numbers import period_label
 from app.modules.reports.facts import Basis, check
 
@@ -47,49 +49,30 @@ class Analysis(BaseModel):
     observations: list[str] = Field(description="Qué confirmar antes de aprobar")
 
 
-@dataclass(frozen=True)
-class Written:
-    analysis: Analysis
-    model: str
-    input_tokens: int
-    output_tokens: int
-
-
-class WriterUnavailable(Exception):
-    """There is no key, or Claude did not give a usable text."""
-
-
-def _client() -> anthropic.AsyncAnthropic:
-    key = get_settings().anthropic_api_key
-    if key is None or not key.get_secret_value():
-        raise WriterUnavailable
-    return anthropic.AsyncAnthropic(api_key=key.get_secret_value(), timeout=120, max_retries=1)
-
-
-async def write(basis: Basis) -> Written:
+async def write(company_id: PydanticObjectId, basis: Basis) -> Reply[Analysis]:
     """Asks for the analysis, and once more if a figure in it is not in the calculation."""
-    async with _client() as client:
-        first = await _ask(client, _request(basis))
-        wrong = _wrong(first.analysis, basis)
-        if not wrong:
-            return first
+    first = await _ask(company_id, _request(basis))
+    best, wrong = first, _wrong(first.value, basis)
+    if wrong:
         logger.info("Asking again: %s figures did not match", len(wrong))
         again = (
             f"{_request(basis)}\n\nUna versión anterior usó cifras que no están en el cálculo: "
             f"{'; '.join(wrong)}. Escribe el análisis sin ellas.\n\n<version_anterior>\n"
-            f"{first.analysis.model_dump_json()}\n</version_anterior>"
+            f"{first.value.model_dump_json()}\n</version_anterior>"
         )
         try:
-            second = await _ask(client, again)
-        except WriterUnavailable:
-            return first  # its wrong figures stay marked for the person who reviews it
-    fewer = len(_wrong(second.analysis, basis)) <= len(wrong)
-    return Written(
-        analysis=second.analysis if fewer else first.analysis,
-        model=second.model if fewer else first.model,
-        input_tokens=first.input_tokens + second.input_tokens,
-        output_tokens=first.output_tokens + second.output_tokens,
-    )
+            second = await _ask(company_id, again)
+        except AIUnavailable:
+            pass  # its wrong figures stay marked for the person who reviews it
+        else:
+            fewer = len(_wrong(second.value, basis)) <= len(wrong)
+            best = replace(
+                second if fewer else first,
+                input_tokens=first.input_tokens + second.input_tokens,
+                output_tokens=first.output_tokens + second.output_tokens,
+            )
+    await ai.count(company_id, "analyses")
+    return best
 
 
 def _request(basis: Basis) -> str:
@@ -103,43 +86,23 @@ def _wrong(analysis: Analysis, basis: Basis) -> list[str]:
     return [figure.text for figure in figures if not figure.matches]
 
 
-async def _ask(client: anthropic.AsyncAnthropic, content: str) -> Written:
-    try:
-        response = await client.beta.messages.parse(
-            model=get_settings().report_model,
-            max_tokens=16_000,
-            system=SYSTEM,
-            messages=[{"role": "user", "content": content}],
-            output_config={"effort": "medium"},
-            output_format=Analysis,
-            # If a safety filter declines by mistake, another model answers in the same call.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
-    except anthropic.APIStatusError as exc:
-        # Never the message: it could repeat data of the company.
-        logger.warning("Claude answered %s (request %s)", exc.status_code, exc.request_id)
-        raise WriterUnavailable from exc
-    except anthropic.APIConnectionError as exc:
-        logger.warning("Could not reach Claude: %s", type(exc).__name__)
-        raise WriterUnavailable from exc
-    except ValidationError as exc:  # cut in the middle, so it is not valid JSON
-        logger.warning("Claude gave an incomplete answer")
-        raise WriterUnavailable from exc
-
-    analysis = response.parsed_output
-    if response.stop_reason != "end_turn" or analysis is None:
-        logger.warning("Claude stopped with %s", response.stop_reason)
-        raise WriterUnavailable
+async def _ask(company_id: PydanticObjectId, content: str) -> Reply[Analysis]:
+    reply = await ai.ask(
+        company_id,
+        model=get_settings().report_model,
+        system=SYSTEM,
+        content=content,
+        schema=Analysis,
+        effort="medium",
+    )
     analysis = Analysis(
-        summary=_clean(analysis.summary),
-        explanations=_clean(analysis.explanations),
-        observations=_clean(analysis.observations),
+        summary=_clean(reply.value.summary),
+        explanations=_clean(reply.value.explanations),
+        observations=_clean(reply.value.observations),
     )
     if not analysis.summary:
-        raise WriterUnavailable
-    usage = response.usage
-    return Written(analysis, response.model, usage.input_tokens, usage.output_tokens)
+        raise AIUnavailable
+    return replace(reply, value=analysis)
 
 
 def _clean(texts: list[str]) -> list[str]:

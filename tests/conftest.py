@@ -8,6 +8,7 @@ from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import HealthcheckWaitStrategy
 
 from app.core.config import get_settings
+from tests.fake_claude import FakeClaude
 
 MONGO_IMAGE = "mongodb/mongodb-atlas-local:8"
 ORIGIN = "http://localhost:5173"
@@ -79,3 +80,13 @@ async def client(database: None) -> AsyncIterator[AsyncClient]:
         transport=transport, base_url="https://test", headers={"Origin": ORIGIN}
     ) as http:
         yield http
+
+
+@pytest.fixture
+def claude(monkeypatch: pytest.MonkeyPatch) -> FakeClaude:
+    """Claude is available and answers what the test says."""
+    from app.modules.ai import service
+
+    fake = FakeClaude()
+    monkeypatch.setattr(service, "_client", fake.client)
+    return fake

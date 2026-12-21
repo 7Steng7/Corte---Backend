@@ -6,7 +6,7 @@ Use `get_settings()` anywhere in the app. It is read once and cached.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MIN_SECRET_LENGTH = 32
@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # Without a key the reports are written by the code, with the same figures.
     anthropic_api_key: SecretStr | None = None
     report_model: str = "claude-opus-5-5"
+    question_model: str = "claude-opus-5-5"
+    # Per company. At the limit, the product goes on without AI until the next month.
+    ai_monthly_budget_usd: float = Field(default=10, gt=0)
 
     @field_validator("session_secret", "password_pepper")
     @classmethod

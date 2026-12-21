@@ -12,6 +12,7 @@ from pymongo.errors import DuplicateKeyError
 from app.core import rate_limit
 from app.core.clock import utcnow
 from app.core.errors import Conflict, NotFound, Unprocessable
+from app.modules.ai.service import AIUnavailable, BudgetReached
 from app.modules.companies import service as companies
 from app.modules.metrics import service as metrics
 from app.modules.metrics.numbers import period_label
@@ -19,7 +20,6 @@ from app.modules.metrics.service import Month
 from app.modules.reports import facts, pdf, writer
 from app.modules.reports.facts import Basis
 from app.modules.reports.models import Report, Trigger
-from app.modules.reports.writer import WriterUnavailable
 from app.modules.sources import service as sources
 
 # Each one may use paid AI. A person who reviews a month does not get near this.
@@ -27,6 +27,10 @@ _MAX_PER_HOUR = 20
 _WITHOUT_AI = (
     "El texto solo describe las cifras: la IA no estaba disponible al generarlo. "
     "Puedes editarlo o regenerarlo más tarde."
+)
+_NO_BUDGET = (
+    "El texto solo describe las cifras: se alcanzó el tope de gasto en IA de este mes. "
+    "Puedes editarlo o regenerarlo el mes que viene."
 )
 _CHANGED = "El reporte cambió mientras tanto. Recarga la página y revísalo de nuevo."
 _APPROVED = "El reporte ya está aprobado y no se puede cambiar."
@@ -145,15 +149,18 @@ async def _generate(company_id: PydanticObjectId, period: str, trigger: Trigger)
     indicators = [item.snapshot for item in month.metrics]
     basis = facts.collect(period, month.metrics)
     observations = await _about_the_data(company_id, period, month)
-    written = await _write(basis)
+    try:
+        written = await writer.write(company_id, basis)
+    except AIUnavailable as exc:
+        written = None
+        observations.insert(0, _NO_BUDGET if isinstance(exc, BudgetReached) else _WITHOUT_AI)
     if written:
-        text = written.analysis
+        text = written.value
         summary, explanations = text.summary, text.explanations
         # Nobody corrects an observation, so one with a wrong number is not shown.
         observations = [o for o in text.observations if _is_right(o, basis)] + observations
     else:
         summary, explanations = facts.plain_text(basis, indicators)
-        observations = [_WITHOUT_AI, *observations]
     return {
         "company_id": company_id,
         "company_name": await companies.get_name(company_id),
@@ -172,13 +179,6 @@ async def _generate(company_id: PydanticObjectId, period: str, trigger: Trigger)
         "input_tokens": written.input_tokens if written else 0,
         "output_tokens": written.output_tokens if written else 0,
     }
-
-
-async def _write(basis: Basis) -> writer.Written | None:
-    try:
-        return await writer.write(basis)
-    except WriterUnavailable:
-        return None
 
 
 def _is_right(text: str, basis: Basis) -> bool:

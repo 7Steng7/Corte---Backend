@@ -12,16 +12,15 @@ class FakeClaude:
         self.answers: list[Any] = []
         self.requests: list[dict[str, Any]] = []
         self.headers: httpx2.Headers | None = None
+        self.iterations: list[dict[str, Any]] | None = None
 
     def says(
         self, *summary: str, explanations: tuple[str, ...] = (), observations: tuple[str, ...] = ()
     ) -> None:
-        text = {
-            "summary": summary,
-            "explanations": explanations,
-            "observations": observations,
-        }
-        self.answers.append(json.dumps(text))
+        self.replies(summary=summary, explanations=explanations, observations=observations)
+
+    def replies(self, **answer: Any) -> None:
+        self.answers.append(json.dumps(answer))
 
     def fails(self, status: int) -> None:
         self.answers.append(status)
@@ -50,6 +49,10 @@ class FakeClaude:
                 "content": [{"type": "text", "text": answer}],
                 "stop_reason": stop,
                 "stop_sequence": None,
-                "usage": {"input_tokens": 100, "output_tokens": 50},
+                "usage": {
+                    "input_tokens": 100,
+                    "output_tokens": 50,
+                    "iterations": self.iterations,
+                },
             },
         )

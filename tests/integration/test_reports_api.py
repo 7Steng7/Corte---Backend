@@ -3,7 +3,6 @@ import asyncio
 import pytest
 from httpx import AsyncClient
 
-from app.modules.reports import writer
 from app.modules.reports.models import Report
 from tests.api import create_metric, log_in, on_time, upload, upload_orders
 from tests.fake_claude import FakeClaude
@@ -11,13 +10,6 @@ from tests.files import csv_file
 
 URL = "/api/v1/reports/2026-11"
 GOOD = "Las entregas a tiempo subieron a 66,7 %, 28,3 puntos bajo la meta del 95 %."
-
-
-@pytest.fixture
-def claude(monkeypatch: pytest.MonkeyPatch) -> FakeClaude:
-    fake = FakeClaude()
-    monkeypatch.setattr(writer, "_client", fake.client)
-    return fake
 
 
 @pytest.fixture(autouse=True)
