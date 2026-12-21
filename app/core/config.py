@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     session_secret: SecretStr
     password_pepper: SecretStr
     allowed_origins: list[str] = ["http://localhost:5173"]
+    # Where people open the panel. The links for BI tools start with it.
+    public_url: str = "http://localhost:5173"
+    # The monthly report and the deletion of old data.
+    run_automation: bool = True
     # Without a key the reports are written by the code, with the same figures.
     anthropic_api_key: SecretStr | None = None
     report_model: str = "claude-opus-5-5"

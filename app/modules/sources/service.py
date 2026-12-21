@@ -6,7 +6,7 @@ import shutil
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path, PurePosixPath
 from typing import IO
 
@@ -18,7 +18,7 @@ from app.core.errors import Conflict, NotFound, PayloadTooLarge, Unprocessable
 from app.modules.companies import service as companies
 from app.modules.metrics.models import Metric
 from app.modules.sources import dataset, reader, storage
-from app.modules.sources.models import ColumnUsage, Kind, Source, Upload
+from app.modules.sources.models import ColumnUsage, Kind, Quality, Source, Upload
 from app.modules.sources.reader import FileProblem
 
 logger = logging.getLogger(__name__)
@@ -187,6 +187,9 @@ async def _fail(pending: Pending, error: str) -> None:
 
 
 async def _summarize(source: Source) -> None:
+    if not source.uploads:  # everything was older than the retention
+        source.rows, source.quality, source.periods = 0, Quality(), []
+        return
     today = await companies.today(source.company_id)
     uploads = await storage.load(source.uploads)
     summary = await asyncio.to_thread(dataset.summarize, source.columns, uploads, today)
@@ -241,3 +244,52 @@ async def query[T](source: Source, run: Callable[[duckdb.DuckDBPyConnection], T]
             return run(connection)
 
     return await asyncio.to_thread(work)
+
+
+async def stored(company_id: PydanticObjectId) -> tuple[int, int]:
+    """Months with data and bytes used."""
+    months = {month for source in await list_sources(company_id) for month in source.periods}
+    return len(months), await storage.size(company_id)
+
+
+async def forget_before(company_id: PydanticObjectId, limit: date) -> None:
+    """Deletes the rows of the months before `limit`. The reports keep their own copy."""
+    for source in await list_sources(company_id):
+        if not is_reading(source):
+            await _forget(source, limit)
+
+
+async def _forget(source: Source, limit: date) -> None:
+    period = source.period_column
+    kept: list[Upload] = []
+    old: list[Upload] = []
+    new: list[Upload] = []
+    for upload in source.uploads:
+        # Rows without a date are as old as the file they came in.
+        recent = upload.uploaded_at.date() >= limit
+        [content] = await storage.load([upload])
+        if period is None:
+            trimmed = content if recent else None
+        else:
+            trimmed = await asyncio.to_thread(
+                dataset.trim, content, period.key, limit, keep_undated=recent
+            )
+        if trimmed is content:
+            kept.append(upload)
+            continue
+        old.append(upload)
+        if trimmed is not None:
+            file_id = await storage.save(source.company_id, upload.filename, trimmed)
+            new.append(upload.model_copy(update={"file_id": file_id}))
+            kept.append(new[-1])
+    if not old:
+        return
+    source.uploads = kept
+    await _summarize(source)
+    values = source.model_dump(include={"uploads", "rows", "quality", "periods"})
+    # Only if nobody uploaded a file in the meantime; if so, it waits until tomorrow.
+    result = await Source.scoped(
+        source.company_id,
+        {"_id": source.id, "updated_at": source.updated_at, "status": {"$ne": "reading"}},
+    ).update({"$set": values})
+    await storage.delete(old if result.matched_count else new)

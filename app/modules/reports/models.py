@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 from pymongo import ASCENDING, IndexModel
 
 from app.core.scoping import CompanyDocument
@@ -10,6 +10,16 @@ from app.modules.reports.facts import Fact, Figure
 
 Status = Literal["draft", "approved"]
 Trigger = Literal["schedule", "manual"]
+
+
+class Group(BaseModel):
+    """A metric in one part of the company, as the BI link publishes it."""
+
+    metric_id: str
+    dimension: str
+    label: str
+    value: float
+    previous: float | None
 
 
 class Report(CompanyDocument):
@@ -29,6 +39,7 @@ class Report(CompanyDocument):
     figures: list[Figure]
     observations: list[str]
     indicators: list[Snapshot]
+    groups: list[Group] = Field(default_factory=list)
     facts: list[Fact]
     names: list[str] = Field(default_factory=list)
     # Who wrote it and how much was used; `model` is None when it was the code.

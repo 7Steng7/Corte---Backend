@@ -11,6 +11,7 @@ from app.modules.companies.models import Company
 from app.modules.metrics.models import Metric
 from app.modules.questions.models import Question
 from app.modules.reports.models import Report
+from app.modules.settings.models import CompanySettings
 from app.modules.sources.models import Source
 
 DOCUMENT_MODELS: list[type[Document]] = [
@@ -23,6 +24,7 @@ DOCUMENT_MODELS: list[type[Document]] = [
     Report,
     AIUsage,
     Question,
+    CompanySettings,
 ]
 
 

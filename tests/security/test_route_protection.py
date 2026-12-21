@@ -9,6 +9,7 @@ OPEN_ROUTES = {
     # The token in the link is the permission.
     ("GET", "/api/v1/public/reports/{token}"),
     ("GET", "/api/v1/public/reports/{token}/pdf"),
+    ("GET", "/api/v1/datasets/{token}.csv"),
 }
 ANY_ID = "507f1f77bcf86cd799439011"
 

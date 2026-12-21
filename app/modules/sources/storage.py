@@ -28,6 +28,19 @@ async def load(uploads: Sequence[Upload]) -> list[bytes]:
     return list(await asyncio.gather(*(one(upload) for upload in uploads)))
 
 
+async def size(company_id: PydanticObjectId) -> int:
+    """Bytes stored for the company."""
+    files = Source.get_pymongo_collection().database["uploads.files"]
+    cursor = await files.aggregate(
+        [
+            {"$match": {"metadata.company_id": company_id}},
+            {"$group": {"_id": None, "total": {"$sum": "$length"}}},
+        ]
+    )
+    found = await cursor.to_list()
+    return int(found[0]["total"]) if found else 0
+
+
 async def delete(uploads: Sequence[Upload]) -> None:
     for upload in uploads:
         try:

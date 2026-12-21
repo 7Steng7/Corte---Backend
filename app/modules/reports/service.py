@@ -19,7 +19,7 @@ from app.modules.metrics.numbers import period_label
 from app.modules.metrics.service import Month
 from app.modules.reports import facts, pdf, writer
 from app.modules.reports.facts import Basis
-from app.modules.reports.models import Report, Trigger
+from app.modules.reports.models import Group, Report, Trigger
 from app.modules.sources import service as sources
 
 # Each one may use paid AI. A person who reviews a month does not get near this.
@@ -46,6 +46,12 @@ async def get_report(company_id: PydanticObjectId, period: str) -> Report:
     if report is None:
         raise NotFound(_NOT_FOUND)
     return report
+
+
+async def list_approved(company_id: PydanticObjectId) -> list[Report]:
+    """The oldest month first."""
+    found = Report.scoped(company_id, Report.status == "approved")
+    return await found.sort("period").to_list()
 
 
 async def create(company_id: PydanticObjectId, period: str, trigger: Trigger = "manual") -> Report:
@@ -173,6 +179,19 @@ async def _generate(company_id: PydanticObjectId, period: str, trigger: Trigger)
         "figures": facts.check([*summary, *explanations], basis.facts, basis.names, period),
         "observations": observations,
         "indicators": indicators,
+        "groups": [
+            Group(
+                metric_id=item.snapshot.id,
+                dimension=dimension,
+                label=row.label,
+                value=row.value,
+                previous=item.before.get(dimension, {}).get(row.label),
+            )
+            for item in month.metrics
+            for dimension, rows in item.breakdowns.items()
+            for row in rows
+            if row.value is not None
+        ],
         "facts": basis.facts,
         "names": basis.names,
         "model": written.model if written else None,

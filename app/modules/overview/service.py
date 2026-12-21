@@ -7,6 +7,7 @@ from app.modules.metrics import service as metrics
 from app.modules.metrics.service import Calculated
 from app.modules.overview.schemas import Highlight, HighlightRow, Overview, ReportSummary
 from app.modules.reports import service as reports
+from app.modules.settings import service as settings
 
 _MAX_BARS = 8
 
@@ -26,7 +27,7 @@ async def get_overview(company_id: PydanticObjectId, period: str) -> Overview:
         )
         if report
         else None,
-        next_run_at=None,
+        next_run_at=(await settings.get(company_id)).next_run_at,
         metrics=[item.snapshot for item in month.metrics],
         highlight=_highlight(month.metrics),
     )

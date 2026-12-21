@@ -157,6 +157,28 @@ def _deduplicated(
     return connection
 
 
+def trim(parquet: bytes, period_key: str, limit: date, *, keep_undated: bool) -> bytes | None:
+    """The upload without the rows before `limit`; None when nothing is left."""
+    with tempfile.TemporaryDirectory() as folder, duckdb.connect() as connection:
+        before, after = Path(folder, "before.parquet"), Path(folder, "after.parquet")
+        before.write_bytes(parquet)
+        keep = f"coalesce({period_key} >= $limit, {str(keep_undated).lower()})"
+        connection.read_parquet(str(before)).create("upload")
+        total, kept = connection.execute(
+            f"SELECT count(*), count(*) FILTER ({keep}) FROM upload",  # noqa: S608
+            {"limit": limit},
+        ).fetchall()[0]
+        if kept == total:
+            return parquet
+        if kept == 0:
+            return None
+        connection.sql(
+            f"SELECT * FROM upload WHERE {keep} ORDER BY n",  # noqa: S608
+            params={"limit": limit},
+        ).write_parquet(str(after), compression="zstd")
+        return after.read_bytes()
+
+
 def summarize(columns: Sequence[Column], uploads: Sequence[bytes], today: date) -> Summary:
     period = next((c.key for c in columns if c.usage == "period_date"), None)
     dimensions = [column.key for column in columns if column.usage == "dimension"]

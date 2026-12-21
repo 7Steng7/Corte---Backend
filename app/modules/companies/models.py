@@ -11,6 +11,8 @@ class Company(Document):
 
     name: str
     timezone: str
+    # ISO 3166 code: its holidays are not business days.
+    country: str = "CO"
     created_at: datetime = Field(default_factory=utcnow)
 
     class Settings:
