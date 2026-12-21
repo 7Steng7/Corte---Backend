@@ -9,6 +9,7 @@ from app.modules.ai.models import AIUsage
 from app.modules.auth.models import Session, User
 from app.modules.companies.models import Company
 from app.modules.metrics.models import Metric
+from app.modules.questions.models import Question
 from app.modules.reports.models import Report
 from app.modules.sources.models import Source
 
@@ -21,6 +22,7 @@ DOCUMENT_MODELS: list[type[Document]] = [
     Metric,
     Report,
     AIUsage,
+    Question,
 ]
 
 

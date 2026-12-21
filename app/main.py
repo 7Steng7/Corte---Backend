@@ -9,6 +9,7 @@ from app.core.errors import problem, register_error_handlers
 from app.modules.auth.router import router as auth_router
 from app.modules.metrics.router import router as metrics_router
 from app.modules.overview.router import router as overview_router
+from app.modules.questions.router import router as questions_router
 from app.modules.reports.router import public_router as public_reports_router
 from app.modules.reports.router import router as reports_router
 from app.modules.sources.router import router as sources_router
@@ -63,5 +64,6 @@ def create_app() -> FastAPI:
     api.include_router(overview_router)
     api.include_router(reports_router)
     api.include_router(public_reports_router)
+    api.include_router(questions_router)
     app.include_router(api)
     return app

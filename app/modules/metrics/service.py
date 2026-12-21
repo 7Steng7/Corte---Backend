@@ -29,6 +29,16 @@ class Calculated:
 
 
 @dataclass(frozen=True)
+class Reading:
+    """One metric in one month, with what a question may compare it with."""
+
+    period: str
+    snapshot: Snapshot
+    last_year: float | None
+    groups: list[BreakdownRow]
+
+
+@dataclass(frozen=True)
 class Month:
     metrics: list[Calculated]
     last_date: date
@@ -47,18 +57,18 @@ async def create(company_id: PydanticObjectId, definition: MetricIn) -> Metric:
 async def update(
     company_id: PydanticObjectId, metric_id: PydanticObjectId, definition: MetricIn
 ) -> Metric:
-    metric = await _get(company_id, metric_id)
+    metric = await get_metric(company_id, metric_id)
     await _check(company_id, definition)
     await metric.set(definition.model_dump())
     return metric
 
 
 async def delete(company_id: PydanticObjectId, metric_id: PydanticObjectId) -> None:
-    metric = await _get(company_id, metric_id)
+    metric = await get_metric(company_id, metric_id)
     await Metric.scoped(company_id, Metric.id == metric.id).delete()
 
 
-async def _get(company_id: PydanticObjectId, metric_id: PydanticObjectId) -> Metric:
+async def get_metric(company_id: PydanticObjectId, metric_id: PydanticObjectId) -> Metric:
     metric = await Metric.get_scoped(company_id, metric_id)
     if metric is None:
         raise NotFound("Esa métrica no existe.")
@@ -129,6 +139,27 @@ async def calculate(company_id: PydanticObjectId, period: str) -> Month:
         metrics=[calculated.get(metric.id) or _empty(metric) for metric in metrics],
         last_date=max(day for _, day in results if day is not None),
     )
+
+
+async def read(
+    company_id: PydanticObjectId, metric: Metric, period: str | None, dimension: str | None
+) -> Reading | None:
+    """The month asked for, or else the last one of its source. None without data."""
+    source, query = await _check(company_id, metric)
+    month = period or next(iter(source.periods), None)
+    if month is None or month not in source.periods:
+        return None
+    column = source.column(dimension) if dimension else None
+
+    def run(connection: duckdb.DuckDBPyConnection) -> Reading:
+        months = queries.by_month(connection, query, shift(month, -12), month)
+        value, previous, last_year = (
+            _value(months, source, query, shift(month, -back)) for back in (0, 1, 12)
+        )
+        groups = queries.by_dimension(connection, query, month, column) if column else []
+        return Reading(month, _snapshot(metric, value, previous, []), last_year, groups)
+
+    return await sources.query(source, run)
 
 
 async def _calculate_source(
