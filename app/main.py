@@ -1,5 +1,6 @@
+import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import APIRouter, FastAPI, Request, Response
 
@@ -7,6 +8,7 @@ from app.core.config import get_settings
 from app.core.db import init_db
 from app.core.errors import problem, register_error_handlers
 from app.modules.auth.router import router as auth_router
+from app.modules.automation.service import run_forever
 from app.modules.datasets.router import router as datasets_router
 from app.modules.metrics.router import router as metrics_router
 from app.modules.overview.router import router as overview_router
@@ -26,7 +28,12 @@ def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         client = await init_db(settings)
+        automation = asyncio.create_task(run_forever()) if settings.run_automation else None
         yield
+        if automation:
+            automation.cancel()
+            with suppress(asyncio.CancelledError):
+                await automation
         await client.close()
 
     show_docs = settings.environment != "production"
